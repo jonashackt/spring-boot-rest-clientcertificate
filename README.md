@@ -2,6 +2,7 @@ REST Client uses clientcertificate to authenticate to Spring Boot Server
 =============================
 [![Build Status](https://github.com/jonashackt/spring-boot-rest-clientcertificate/workflows/github/badge.svg)](https://github.com/jonashackt/spring-boot-rest-clientcertificate/actions)
 [![renovateenabled](https://img.shields.io/badge/renovate-enabled-yellow)](https://renovatebot.com)
+[![renovate-repair](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjonashackt%2Fspring-boot-rest-clientcertificate%2Fmaster%2F.github%2Faw%2Factions-lock.json&query=%24.entries%5B%27jonashackt%2Frenovate-repair%2Fskills%2Fdependency-upgrade-repair%40v0.1%27%5D.version&label=renovate-repair&color=rgb(9%2C%20105%2C%20218))](https://github.com/jonashackt/renovate-repair)
 
 This project implements a basic example using Spring Boot as the certificate secured server and also as the client calling this server accordingly - everything only has one private key and certificate. If you´re looking for a more advanced example on how a Spring Boot App could call more then one secured server using multiple client certificates, have a look at this project here: [jonashackt/spring-boot-rest-clientcertificates-docker-compose](https://github.com/jonashackt/spring-boot-rest-clientcertificates-docker-compose).
 

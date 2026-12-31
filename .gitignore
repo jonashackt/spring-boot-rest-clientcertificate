@@ -24,6 +24,9 @@ target
 # logback
 logback.out.xml
 
+# gh-aw audit/logs output (gh aw audit and gh aw logs download here by default)
+**/.github/aw/logs/
+
 # certificate stuff
 *.key
 *.csr
