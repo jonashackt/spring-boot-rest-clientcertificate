@@ -1,9 +1,10 @@
 package de.jonashackt;
 
-import org.apache.http.client.HttpClient;
-import org.apache.http.impl.client.HttpClients;
-import org.apache.http.ssl.SSLContextBuilder;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
+import org.apache.hc.core5.ssl.SSLContextBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
@@ -26,12 +27,16 @@ public class RestClientCertTestConfiguration {
                 .loadTrustMaterial(ResourceUtils.getFile("classpath:truststore.jks"), allPassword)
                 .build();
 
-        HttpClient client = HttpClients.custom()
-                .setSSLContext(sslContext)
-                .build();
-
         return builder
-                .requestFactory(() -> new HttpComponentsClientHttpRequestFactory(client))
+                .requestFactory(() -> new HttpComponentsClientHttpRequestFactory(
+                        HttpClients.custom()
+                                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                                        .setTlsSocketStrategy(
+                                                ClientTlsStrategyBuilder.create()
+                                                        .setSslContext(sslContext)
+                                                        .buildClassic())
+                                        .build())
+                                .build()))
                 .build();
     }
 }
