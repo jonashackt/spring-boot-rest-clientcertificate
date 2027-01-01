@@ -17,7 +17,7 @@ permissions:
   pull-requests: read
   actions: read
 timeout-minutes: 15
-max-ai-credits: 600
+max-ai-credits: 3000
 engine:
   id: claude
   model: tensorx/qwen4-35b-a3b
