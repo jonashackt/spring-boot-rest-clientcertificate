@@ -1,25 +1,46 @@
 name: update-renovate-repair
 
-# Keeps the generated renovate-repair files up to date: the skill and import pin of renovate-repair
-# itself, and whatever the newest gh-aw compiler writes into the lock file (action versions, fixes
-# for deprecated fields). The references (@v0.1) are never rewritten here.
-# The pull request is opened with the App token, because GITHUB_TOKEN may not write under
-# .github/workflows/ and its pull requests start no ci run.
+# Keeps the generated renovate-repair files in step with the release line, in two modes:
+#
+# 1. Weekly (and by hand): resolves the reference (@v0.2) to the newest commit of that line again,
+#    refreshes the gh-aw pins and opens a pull request if something changed.
+# 2. On a Renovate pull request that moves the reference to a new line (preset
+#    github>jonashackt/renovate-repair//renovate/consumer): recompiles the lock file and pushes that
+#    commit to the Renovate branch, as renovate-repair[bot]. Renovate ignores that author
+#    (gitIgnoredAuthors), so the branch stays its own and Renovate merges it when CI is green.
+#    A run by hand on a renovate/** branch does the same (use it to test: gh workflow run ... --ref renovate/...).
+#
+# Both need the App token: GITHUB_TOKEN may not write under .github/workflows/, and pushes or pull
+# requests made with it start no ci run.
 on:
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/workflows/renovate-repair.md"
 
 permissions:
   contents: read
 
 concurrency:
-  group: update-renovate-repair
+  group: update-renovate-repair-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    # A pull request only counts when Renovate opened it from a branch of this repository: the job mints
+    # a token that may write workflows.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.user.login == 'renovate[bot]' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.event.pull_request.head.ref, 'renovate/'))
+    env:
+      ON_RENOVATE_BRANCH: ${{ (github.event_name == 'pull_request' || startsWith(github.ref_name, 'renovate/')) && 'true' || 'false' }}
+      TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
       - name: Create the App token
         id: app-token
@@ -36,6 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.app-token.outputs.token }}
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install gh-aw
         run: gh extension install github/gh-aw
@@ -44,14 +66,13 @@ jobs:
 
       - name: Resolve the renovate-repair reference again and refresh the gh-aw pins
         run: |
-          # compile --force-refresh-action-pins resolves @v0.1 to the newest commit of that tag again and
-          # rewrites the skill pin and the import cache. The compiler is the one just installed, so it also
-          # writes its own gh-aw-actions version into the lock file.
+          # compile --force-refresh-action-pins resolves @v0.2 to the newest commit of that line and
+          # rewrites the skill pin and the import cache. The compiler is the one just installed, so it
+          # also writes its own gh-aw-actions version into the lock file.
           gh aw compile --approve --force-refresh-action-pins
           # upgrade applies the codemods for deprecated frontmatter fields and compiles again.
-          # --no-actions keeps the references as they are: without it upgrade rewrites @v0.1 to @v0.1.0,
-          # so a minor like v0.2 stays a decision of a person. It also skips the container pins in
-          # actions-lock.json, which the lock file does not need (same lock file with and without them).
+          # --no-actions keeps the references as they are: without it upgrade rewrites @v0.2 to a fixed
+          # tag, which then no longer follows the line (and breaks the badge and the Renovate preset).
           # --no-skill keeps the dispatcher skill folder out of the repository.
           gh aw upgrade --no-skill --no-actions --approve
           # drop import cache folders of earlier renovate-repair versions, compile keeps them
@@ -62,7 +83,23 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
+      - name: Push the recompiled lock file to the Renovate branch
+        if: env.ON_RENOVATE_BRANCH == 'true'
+        run: |
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard .github)" ]; then
+            echo "Lock file is already up to date."
+            exit 0
+          fi
+          git config user.name  "renovate-repair[bot]"
+          git config user.email "367013718+renovate-repair[bot]@users.noreply.github.com"
+          git add .github/aw .github/workflows/*.lock.yml
+          git commit -m "Recompile renovate-repair after the reference moved"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+
       - name: Open a pull request if something changed
+        if: env.ON_RENOVATE_BRANCH != 'true'
         run: |
           if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard .github)" ]; then
             echo "Nothing to update."

@@ -1,6 +1,7 @@
 {
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "github>jonashackt/renovate-repair//renovate/consumer"
   ],
   "automerge": true,
   "automergeType": "pr",
