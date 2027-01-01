@@ -16,7 +16,7 @@ permissions:
   issues: read
   pull-requests: read
   actions: read
-timeout-minutes: 15
+timeout-minutes: 30
 max-ai-credits: 3000
 engine:
   id: claude
